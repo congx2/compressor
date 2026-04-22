@@ -31,12 +31,12 @@ const buildTargetRange = (targetSize, epsilon, base) => {
   const sign = firstChar === '-' || firstChar === '+' ? firstChar : ''
   const eps = parse(sign ? eStr.slice(1) : eStr, base)
   if (sign === '-') {
-    return [target - eps, target]
+    return { target, range: [target - eps, target] }
   }
   if (sign === '+') {
-    return [target, target + eps]
+    return { target, range: [target, target + eps] }
   }
-  return [target - eps, target + eps]
+  return { target, range: [target - eps, target + eps] }
 }
 
 const noop = () => {}
@@ -44,7 +44,13 @@ const noop = () => {}
 const normalizeOptions = (options) => {
   const opts = { ...DEFAULT_OPTIONS, ...(options || {}) }
   opts.base = opts.base === 1024 ? 1024 : 1000
-  opts.range = buildTargetRange(opts.targetSize, opts.epsilon, opts.base)
+  const { target, range } = buildTargetRange(
+    opts.targetSize,
+    opts.epsilon,
+    opts.base
+  )
+  opts.target = target
+  opts.range = range
   opts.fmt = (bytes) => stringify(bytes, { base: opts.base })
   opts.deadline = Date.now() + opts.timeout
   opts.log = opts.debug ? console.log.bind(console) : noop
@@ -62,20 +68,16 @@ const checkSize = (size, range) => {
   return 0
 }
 
-const isBetter = (candidate, best, range) => {
+const isBetter = (candidate, best, target) => {
   if (!best) {
     return true
   }
-  const cFit = checkSize(candidate.size, range) === 0
-  const bFit = checkSize(best.blob.size, range) === 0
-  if (cFit && !bFit) {
-    return true
+  const cDist = Math.abs(candidate.size - target)
+  const bDist = Math.abs(best.blob.size - target)
+  if (cDist !== bDist) {
+    return cDist < bDist
   }
-  if (!cFit && bFit) {
-    return false
-  }
-  return Math.abs(candidate.size - range[1]) <
-    Math.abs(best.blob.size - range[1])
+  return candidate.size <= target && best.blob.size > target
 }
 
 const loadImage = (file) =>
@@ -141,7 +143,7 @@ const searchByQuality = async (img, opts, minQ, maxQ) => {
       mid.toFixed(3),
       opts.fmt(blob.size)
     )
-    if (isBetter(blob, best, opts.range)) {
+    if (isBetter(blob, best, opts.target)) {
       best = {
         blob,
         quality: mid,
@@ -222,7 +224,7 @@ const searchByDimension = async (img, opts, quality) => {
       mid,
       opts.fmt(result.blob.size)
     )
-    if (isBetter(result.blob, best, opts.range)) {
+    if (isBetter(result.blob, best, opts.target)) {
       best = result
     }
     const cmp = checkSize(result.blob.size, opts.range)
