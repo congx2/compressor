@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>图片压缩工具</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: #f5f5f5;
+            min-height: 100vh;
+            padding: 20px;
+        }
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+        }
+        h1 {
+            text-align: center;
+            color: #333;
+            margin-bottom: 20px;
+        }
+        .panel {
+            background: #fff;
+            border-radius: 8px;
+            padding: 20px;
+            margin-bottom: 20px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+        .form-group {
+            margin-bottom: 16px;
+        }
+        label {
+            display: block;
+            margin-bottom: 6px;
+            color: #333;
+            font-weight: 500;
+        }
+        input[type="text"],
+        input[type="number"],
+        select {
+            width: 100%;
+            padding: 10px 12px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            font-size: 14px;
+        }
+        .row {
+            display: flex;
+            gap: 16px;
+        }
+        .row .form-group {
+            flex: 1;
+        }
+        .btn {
+            padding: 12px 24px;
+            border: none;
+            border-radius: 4px;
+            font-size: 14px;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+        .btn-primary {
+            background: #007aff;
+            color: #fff;
+            width: 100%;
+        }
+        .btn-primary:hover {
+            background: #0056b3;
+        }
+        .btn-primary:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+        }
+        .upload-area {
+            border: 2px dashed #ddd;
+            border-radius: 8px;
+            padding: 40px;
+            text-align: center;
+            cursor: pointer;
+            transition: border-color 0.2s, background 0.2s;
+        }
+        .upload-area:hover {
+            border-color: #007aff;
+            background: #f8f9fa;
+        }
+        .upload-area.dragover {
+            border-color: #007aff;
+            background: #e7f3ff;
+        }
+        .upload-area input {
+            display: none;
+        }
+        .result-info {
+            margin-top: 16px;
+            padding: 16px;
+            background: #f8f9fa;
+            border-radius: 4px;
+        }
+        .result-info h3 {
+            margin-bottom: 12px;
+            color: #333;
+        }
+        .info-row {
+            display: flex;
+            padding: 8px 0;
+            border-bottom: 1px solid #eee;
+        }
+        .info-row:last-child {
+            border-bottom: none;
+        }
+        .info-label {
+            color: #666;
+            width: 100px;
+        }
+        .info-value {
+            color: #333;
+            font-weight: 500;
+        }
+        .preview {
+            display: flex;
+            gap: 16px;
+            margin-top: 16px;
+        }
+        .preview-item {
+            flex: 1;
+        }
+        .preview-item img {
+            max-width: 100%;
+            max-height: 200px;
+            object-fit: contain;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+        }
+        .preview-item p {
+            margin-top: 8px;
+            text-align: center;
+            color: #666;
+        }
+        .log-area {
+            margin-top: 16px;
+            padding: 12px;
+            background: #1e1e1e;
+            border-radius: 4px;
+            max-height: 200px;
+            overflow-y: auto;
+            font-family: monospace;
+            font-size: 12px;
+            color: #0f0;
+            white-space: pre-wrap;
+            word-break: break-all;
+        }
+        .error {
+            color: #ff3b30;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>图片压缩工具</h1>
+        
+        <div class="panel">
+            <div class="form-group">
+                <div>选择图片</div>
+                <label class="upload-area" id="uploadArea">
+                    <input type="file" id="fileInput" accept="image/*">
+                    <p>点击或拖拽图片到这里</p>
+                </label>
+            </div>
+        </div>
+        
+        <div class="panel">
+            <h3>压缩配置</h3>
+            <div class="row">
+                <div class="form-group">
+                    <label>目标大小</label>
+                    <input type="text" id="targetSize" value="1MB" placeholder="如 1MB, 500KB">
+                </div>
+                <div class="form-group">
+                    <label>误差值</label>
+                    <input type="text" id="epsilon" value="-50KB" placeholder="如 -50KB, +100KB, 50KB">
+                </div>
+            </div>
+            <div class="row">
+                <div class="form-group">
+                    <label>压缩模式</label>
+                    <select id="compressMode">
+                        <option value="auto">自动</option>
+                        <option value="quality">质量压缩</option>
+                        <option value="dimension">尺寸压缩</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>超时时间(秒)</label>
+                    <input type="number" id="timeout" value="3" min="1">
+                </div>
+            </div>
+            <button class="btn btn-primary" id="compressBtn" disabled>开始压缩</button>
+        </div>
+        
+        <div class="panel" id="resultPanel" style="display: none;">
+            <h3>压缩结果</h3>
+            <div class="result-info" id="resultInfo"></div>
+            <div class="preview">
+                <div class="preview-item">
+                    <img id="originalPreview">
+                    <p>原图</p>
+                </div>
+                <div class="preview-item">
+                    <img id="compressedPreview">
+                    <p>压缩后</p>
+                </div>
+            </div>
+        </div>
+        
+        <div class="panel" id="logPanel" style="display: none;">
+            <h3>压缩日志</h3>
+            <div class="log-area" id="logArea"></div>
+        </div>
+    </div>
+    <script src="./image-compressor.js"></script>
+
+    <script>
+
+        const logArea = document.getElementById('logArea');
+        const logPanel = document.getElementById('logPanel');
+        
+        function log(message, isError = false) {
+            const timestamp = new Date().toLocaleTimeString();
+            const span = document.createElement('span');
+            span.textContent = `[${timestamp}] ${message}\n`;
+            if (isError) {
+                span.className = 'error';
+            }
+            logArea.appendChild(span);
+            logArea.scrollTop = logArea.scrollHeight;
+        }
+        
+        const uploadArea = document.getElementById('uploadArea');
+        const fileInput = document.getElementById('fileInput');
+        const compressBtn = document.getElementById('compressBtn');
+        const resultPanel = document.getElementById('resultPanel');
+        const logPanelEl = document.getElementById('logPanel');
+        let selectedFile = null;
+        
+        uploadArea.addEventListener('click', () => fileInput.click());
+        
+        uploadArea.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            uploadArea.classList.add('dragover');
+        });
+        
+        uploadArea.addEventListener('dragleave', () => {
+            uploadArea.classList.remove('dragover');
+        });
+        
+        uploadArea.addEventListener('drop', (e) => {
+            e.preventDefault();
+            uploadArea.classList.remove('dragover');
+            const file = e.dataTransfer.files[0];
+            if (file && file.type.startsWith('image/')) {
+                handleFileSelect(file);
+            }
+        });
+        
+        fileInput.addEventListener('change', (e) => {
+            console.log('change e: ', e)
+            const file = e.target.files[0];
+            if (file) handleFileSelect(file);
+        });
+        
+        function handleFileSelect(file) {
+            selectedFile = file;
+            compressBtn.disabled = false;
+            logPanelEl.style.display = 'block';
+            log('已选择文件: ' + file.name + ', 大小: ' + formatSize(file.size));
+            
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                document.getElementById('originalPreview').src = e.target.result;
+            };
+            reader.readAsDataURL(file);
+        }
+        
+        compressBtn.addEventListener('click', async () => {
+            if (!selectedFile) return;
+            
+            const targetSize = document.getElementById('targetSize').value || '1MB';
+            const epsilon = document.getElementById('epsilon').value || '-50KB';
+            const mode = document.getElementById('compressMode').value;
+            const timeout = (parseInt(document.getElementById('timeout').value) || 3) * 1000;
+            
+            compressBtn.disabled = true;
+            resultPanel.style.display = 'none';
+            logArea.innerHTML = '';
+            log('='.repeat(50));
+            log('开始压缩...');
+            
+            try {
+                const result = await compress(selectedFile, {
+                    targetSize,
+                    epsilon,
+                    mode,
+                    timeout
+                });
+                
+                const resultInfo = document.getElementById('resultInfo');
+                resultInfo.innerHTML = `
+                    <h3>基本信息</h3>
+                    <div class="info-row">
+                        <span class="info-label">文件路径:</span>
+                        <span class="info-value">${result.filePath}</span>
+                    </div>
+                    <div class="info-row">
+                        <span class="info-label">压缩后大小:</span>
+                        <span class="info-value">${formatSize(result.size)}</span>
+                    </div>
+                    <div class="info-row">
+                        <span class="info-label">压缩后尺寸:</span>
+                        <span class="info-value">${result.width} x ${result.height}</span>
+                    </div>
+                    <div class="info-row">
+                        <span class="info-label">原图大小:</span>
+                        <span class="info-value">${formatSize(result.originalSize)}</span>
+                    </div>
+                    <div class="info-row">
+                        <span class="info-label">原图尺寸:</span>
+                        <span class="info-value">${result.originalWidth} x ${result.originalHeight}</span>
+                    </div>
+                    <div class="info-row">
+                        <span class="info-label">压缩率:</span>
+                        <span class="info-value">${((1 - result.size / result.originalSize) * 100).toFixed(2)}%</span>
+                    </div>
+                `;
+                
+                const compressedBase64 = await result.base64();
+                document.getElementById('compressedPreview').src = compressedBase64;
+                
+                resultPanel.style.display = 'block';
+                
+            } catch (e) {
+                log('压缩失败: ' + e.message, true);
+                alert('压缩失败: ' + e.message);
+            }
+            
+            compressBtn.disabled = false;
+        });
+    </script>
+</body>
+</html>
